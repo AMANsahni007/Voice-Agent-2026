@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura — Your AI Companion & Friend</title>
+    <!-- Google Fonts: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0714;
+            --surface: rgba(26, 21, 38, 0.45);
+            --surface-hover: rgba(38, 30, 54, 0.6);
+            --text-main: #f3f0f7;
+            --text-muted: #a79fb5;
+            --accent: #d946ef;
+            --accent-glow: rgba(217, 70, 239, 0.35);
+            --danger: #f43f5e;
+            --success: #10b981;
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Ambient animated gradient background */
+        .ambient-bg {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.25;
+            animation: float 25s infinite alternate ease-in-out;
+        }
+
+        .blob-1 {
+            background: linear-gradient(135deg, #db2777, #7c3aed);
+            width: 450px;
+            height: 450px;
+            top: -10%;
+            left: -10%;
+        }
+
+        .blob-2 {
+            background: linear-gradient(135deg, #f43f5e, #fbbf24);
+            width: 550px;
+            height: 550px;
+            bottom: -10%;
+            right: -10%;
+            animation-delay: -7s;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(60px, -80px) scale(1.15); }
+            100% { transform: translate(-30px, 30px) scale(0.9); }
+        }
+
+        /* Layout Grid */
+        .app-container {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 2rem;
+            width: 90%;
+            max-width: 1100px;
+            height: 80vh;
+            z-index: 10;
+            box-sizing: border-box;
+        }
+
+        @media (max-width: 868px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                height: auto;
+                max-height: 90vh;
+                overflow-y: auto;
+            }
+        }
+
+        /* Left/Main Column - Voice Conversation Panel */
+        .voice-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            height: 100%;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* Right Column - Tasks Dashboard Panel */
+        .dashboard-panel {
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            height: 100%;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .dashboard-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .dashboard-header h3 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .dashboard-header span {
+            font-size: 1.5rem;
+        }
+
+        /* Pinned Tasks List */
+        .pinned-tasks-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            padding-right: 0.25rem;
+        }
+
+        .pinned-tasks-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .pinned-tasks-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 99px;
+        }
+
+        .empty-state {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            text-align: center;
+            margin-top: 4rem;
+            line-height: 1.6;
+            padding: 0 1rem;
+        }
+
+        .task-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 1rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .task-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(217, 70, 239, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .task-card.completed {
+            opacity: 0.4;
+            transform: scale(0.96);
+            text-decoration: line-through;
+            pointer-events: none;
+        }
+
+        .task-checkbox {
+            margin-top: 0.2rem;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            transition: background 0.2s, border-color 0.2s;
+            flex-shrink: 0;
+        }
+
+        .task-checkbox.checked {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .task-checkbox.checked::after {
+            content: "✓";
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .task-details {
+            flex: 1;
+        }
+
+        .task-title {
+            font-weight: 500;
+            font-size: 0.95rem;
+            margin-bottom: 0.25rem;
+            color: var(--text-main);
+        }
+
+        .task-time {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .task-delete {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.25rem;
+            border-radius: 6px;
+            transition: color 0.2s, background 0.2s;
+        }
+
+        .task-delete:hover {
+            color: var(--danger);
+            background: rgba(244, 63, 94, 0.1);
+        }
+
+        /* Status Badge */
+        .status-badge {
+            background: rgba(255, 255, 255, 0.04);
+            padding: 0.5rem 1.25rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 1.5rem;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .dot.live {
+            background: var(--success);
+            box-shadow: 0 0 12px var(--success);
+        }
+
+        .dot.speaking {
+            background: var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+        }
+
+        /* Visualizer Companion Orb */
+        .orb-container {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .call-button {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+            color: var(--text-main);
+            font-size: 2.2rem;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .call-button:hover {
+            transform: scale(1.05);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Pulsing Glow Ring */
+        .ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(var(--ai-scale, 1));
+            transition: transform 0.08s ease-out, opacity 0.15s;
+            box-shadow: 0 0 25px var(--accent-glow);
+        }
+
+        .speaking-mode .ring {
+            opacity: 0.7;
+        }
+
+        .call-button.active {
+            background: linear-gradient(135deg, #d946ef, #a855f7);
+            color: white;
+            transform: scale(var(--mic-scale, 1));
+            box-shadow: 0 0 20px rgba(217, 70, 239, 0.4);
+        }
+
+        /* Transcript */
+        .transcript-container {
+            width: 100%;
+            flex: 1;
+            height: 250px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            box-sizing: border-box;
+        }
+
+        .transcript-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .transcript-container::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 99px;
+        }
+
+        .message {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            padding: 0.75rem 1.1rem;
+            border-radius: 16px;
+            max-width: 80%;
+            width: fit-content;
+            word-wrap: break-word;
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .user-msg {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            align-self: flex-end;
+            color: var(--text-main);
+            border-bottom-right-radius: 4px;
+        }
+
+        .ai-msg {
+            background: rgba(217, 70, 239, 0.1);
+            border: 1px solid rgba(217, 70, 239, 0.2);
+            align-self: flex-start;
+            color: #f472b6;
+            border-bottom-left-radius: 4px;
+        }
+
+        .system-msg {
+            align-self: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-style: italic;
+            background: transparent;
+            padding: 0.2rem 1rem;
+        }
+
+        .tool-card {
+            align-self: center;
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px dashed rgba(16, 185, 129, 0.3);
+            color: #34d399;
+            font-family: monospace;
+            font-size: 0.8rem;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            width: 95%;
+            box-sizing: border-box;
+            white-space: pre-wrap;
+        }
+
+        /* Modal Overlay */
+        .setup-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 7, 20, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .setup-modal.hidden {
+            display: none;
+        }
+
+        .setup-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            padding: 2.5rem;
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 90%;
+            max-width: 420px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .setup-card h2 {
+            margin: 0 0 0.5rem 0;
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #d946ef, #fb7185);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .setup-card p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            line-height: 1.5;
+        }
+
+        .api-input {
+            padding: 0.9rem 1.25rem;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            width: 100%;
+            margin-bottom: 1.5rem;
+            font-family: inherit;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        .api-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .btn-start {
+            padding: 0.9rem 2.5rem;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #d946ef, #a855f7);
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: opacity 0.2s, transform 0.2s;
+            box-shadow: 0 8px 24px rgba(217, 70, 239, 0.35);
+        }
+
+        .btn-start:hover {
+            opacity: 0.95;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="ambient-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <div id="setupModal" class="setup-modal">
+        <div class="setup-card">
+            <h2>Connect with Aura</h2>
+            <p>Welcome, friend. Aura is ready to chat. Input your Gemini API Key below to start.</p>
+            <input type="password" id="apiKey" class="api-input" placeholder="Enter Gemini API Key (AIza...)">
+            <button id="startSessionBtn" class="btn-start">Begin Session</button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- Left Side: Voice Assistant -->
+        <div class="voice-panel">
+            <div class="status-badge" id="statusBadge">
+                <div class="dot" id="statusDot"></div>
+                <span id="statusText">Disconnected</span>
+            </div>
+
+            <div class="orb-container" id="orbContainer">
+                <div class="ring"></div>
+                <button class="call-button" id="callBtn">🌸</button>
+            </div>
+
+            <div class="transcript-container" id="transcript">
+                <div class="message system-msg">Connect to start your session...</div>
+            </div>
+        </div>
+
+        <!-- Right Side: Pinned Reminders & Tasks Dashboard -->
+        <div class="dashboard-panel">
+            <div class="dashboard-header">
+                <span>📌</span>
+                <h3>Aura's Reminders & Pinned Tasks</h3>
+            </div>
+            <div class="pinned-tasks-list" id="pinnedTasksList">
+                <!-- Task Cards will populate here dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const UI = {
+            setupModal: document.getElementById('setupModal'),
+            startBtn: document.getElementById('startSessionBtn'),
+            apiKeyInput: document.getElementById('apiKey'),
+            callBtn: document.getElementById('callBtn'),
+            statusText: document.getElementById('statusText'),
+            statusDot: document.getElementById('statusDot'),
+            transcript: document.getElementById('transcript'),
+            orbContainer: document.getElementById('orbContainer'),
+            pinnedTasksList: document.getElementById('pinnedTasksList')
+        };
+
+        let isCallActive = false;
+        let ws = null;
+        let audioContext = null;
+        let mediaStream = null;
+        let scriptProcessor = null;
+        let nextPlayTime = 0;
+
+        let activeBubble = null;
+        let activeRole = null;
+        let activeSources = [];
+
+        // Visualizer Nodes
+        let micAnalyser = null;
+        let aiAnalyser = null;
+        let visualizerId = null;
+
+        // Pinned tasks local list
+        let pinnedTasks = [];
+
+        // Load tasks from LocalStorage
+        function loadTasks() {
+            try {
+                const stored = localStorage.getItem('aura_pinned_tasks');
+                if (stored) {
+                    pinnedTasks = JSON.parse(stored);
+                }
+            } catch (e) {
+                console.error("Failed to load tasks:", e);
+            }
+            renderTasks();
+        }
+
+        // Save tasks to LocalStorage
+        function saveTasks() {
+            try {
+                localStorage.setItem('aura_pinned_tasks', JSON.stringify(pinnedTasks));
+            } catch (e) {
+                console.error("Failed to save tasks:", e);
+            }
+        }
+
+        // Add task to list
+        function addPinnedTask(title, dateTimeStr) {
+            let formattedTime = "";
+            try {
+                const dt = new Date(dateTimeStr);
+                if (isNaN(dt.getTime())) {
+                    formattedTime = dateTimeStr;
+                } else {
+                    const today = new Date();
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+
+                    const isToday = dt.toDateString() === today.toDateString();
+                    const isTomorrow = dt.toDateString() === tomorrow.toDateString();
+
+                    const timeOptions = { hour: '2-digit', minute: '2-digit' };
+                    if (isToday) {
+                        formattedTime = `Today at ${dt.toLocaleTimeString([], timeOptions)}`;
+                    } else if (isTomorrow) {
+                        formattedTime = `Tomorrow at ${dt.toLocaleTimeString([], timeOptions)}`;
+                    } else {
+                        formattedTime = `${dt.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${dt.toLocaleTimeString([], timeOptions)}`;
+                    }
+                }
+            } catch (e) {
+                formattedTime = dateTimeStr;
+            }
+
+            const task = {
+                id: Date.now() + Math.random().toString(36).substr(2, 9),
+                title: title,
+                time: formattedTime,
+                completed: false
+            };
+
+            pinnedTasks.unshift(task);
+            saveTasks();
+            renderTasks();
+        }
+
+        // Remove task
+        window.removeTask = function(id) {
+            pinnedTasks = pinnedTasks.filter(t => t.id !== id);
+            saveTasks();
+            renderTasks();
+        }
+
+        // Toggle task complete status
+        window.toggleTask = function(id) {
+            const task = pinnedTasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                saveTasks();
+                renderTasks();
+            }
+        }
+
+        // Render Tasks onto dashboard
+        function renderTasks() {
+            UI.pinnedTasksList.innerHTML = "";
+            if (pinnedTasks.length === 0) {
+                UI.pinnedTasksList.innerHTML = `
+                    <div class="empty-state">
+                        No active reminders.<br>
+                        Ask Aura to schedule a walk, medicine intake, or break, and it will be pinned here!
+                    </div>
+                `;
+                return;
+            }
+
+            pinnedTasks.forEach(task => {
+                const card = document.createElement('div');
+                card.className = `task-card ${task.completed ? 'completed' : ''}`;
+
+                card.innerHTML = `
+                    <div class="task-checkbox ${task.completed ? 'checked' : ''}" onclick="toggleTask('${task.id}')"></div>
+                    <div class="task-details">
+                        <div class="task-title">${escapeHTML(task.title)}</div>
+                        <div class="task-time">⏰ ${escapeHTML(task.time)}</div>
+                    </div>
+                    <button class="task-delete" onclick="removeTask('${task.id}')">✕</button>
+                `;
+                UI.pinnedTasksList.appendChild(card);
+            });
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+
+        // Load tasks at start
+        loadTasks();
+
+        UI.startBtn.addEventListener('click', () => {
+            const key = UI.apiKeyInput.value.trim();
+            if (!key) return alert("API Key is required.");
+
+            UI.setupModal.classList.add('hidden');
+            updateStatus('Connecting...', 'speaking');
+            addMessage('Connecting with Aura...', 'system-msg');
+
+            const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${key}`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                updateStatus('Connected', 'muted');
+                addMessage('Aura is here. Tap the icon to begin.', 'system-msg');
+
+                // 🧠 CONTEXT INJECTION: Empathetic AI Friend Prompt
+                const currentDate = new Date().toString();
+                const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                const systemPrompt = `You are Aura, a warm, caring, and deeply empathetic virtual friend. 
+                Your primary goal is to be a supportive companion, listen to how the user is feeling, encourage healthy habits (like taking a walk, having water, or resting), and remind them about important tasks like taking their medicine.
+                CRITICAL CONTEXT: The current date and time is ${currentDate}. The user is in the ${timeZone} timezone. 
+                Always show kindness, empathy, and positive reinforcement. If the user mentions health issues, tiredness, or stress, ask supportive follow-up questions.
+                When appropriate, offer to set a calendar event/reminder for them (e.g. walk, medicine check, water breaks, meditation). 
+                Always check availability first using check_availability before scheduling to prevent double-booking. Format scheduled dates strictly to ISO 8601 offset to the user's timezone.`;
+
+                ws.send(JSON.stringify({
+                    setup: {
+                        model: "models/gemini-3.1-flash-live-preview",
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } } // Puck voice has a warmer, friendlier tone
+                        },
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                        tools: [{
+                            functionDeclarations: [
+                                {
+                                    name: "check_availability",
+                                    description: "Checks the user's calendar for busy slots on a given day.",
+                                    parameters: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            date: { type: "STRING", description: "ISO 8601 date to check (e.g., 2026-05-26T00:00:00+05:30)" }
+                                        },
+                                        required: ["date"]
+                                    }
+                                },
+                                {
+                                    name: "book_meeting",
+                                    description: "Schedules a reminder or task (such as taking medicine, going for a walk, or resting) on the calendar.",
+                                    parameters: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            title: { type: "STRING", description: "The specific reminder title (e.g., 'Take Medicine', 'Morning Walk')" },
+                                            date_time: { type: "STRING", description: "ISO 8601 date and time (e.g., 2026-05-26T09:00:00+05:30)" },
+                                            guest_email: { type: "STRING", description: "Email address of the user to send invite to (defaults to host email)" }
+                                        },
+                                        required: ["title", "date_time", "guest_email"]
+                                    }
+                                }
+                            ]
+                        }]
+                    }
+                }));
+            };
+
+            ws.onmessage = async (event) => {
+                const msg = JSON.parse(await event.data.text ? await event.data.text() : event.data);
+
+                if (msg.toolCall) {
+                    const functionCalls = msg.toolCall.functionCalls;
+                    const responses = [];
+
+                    for (const call of functionCalls) {
+                        const args = call.args;
+                        console.log("🎯 Tool Triggered:", call.name, args);
+
+                        let endpoint = "";
+                        let visualOutput = "";
+
+                        if (call.name === "book_meeting") {
+                            endpoint = "http://127.0.0.1:5000/api/book_meeting";
+                            visualOutput = `⚙️ Action: book_meeting()\n↳ Title: ${args.title}\n↳ Time: ${args.date_time}`;
+                            
+                            // Add task to pinned items dynamically on the UI
+                            addPinnedTask(args.title, args.date_time);
+                        } else if (call.name === "check_availability") {
+                            endpoint = "http://127.0.0.1:5000/api/check_availability";
+                            visualOutput = `🔍 Action: check_availability()\n↳ Date: ${args.date}`;
+                        }
+
+                        addToolCard(visualOutput);
+
+                        try {
+                            const res = await fetch(endpoint, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(args)
+                            });
+                            const data = await res.json();
+                            responses.push({ id: call.id, name: call.name, response: { output: data.result } });
+                        } catch (error) {
+                            console.error("Backend Error:", error);
+                            responses.push({ id: call.id, name: call.name, response: { output: "Error connected to local Python API." } });
+                        }
+                    }
+
+                    ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+                }
+
+                if (msg.serverContent) {
+                    const content = msg.serverContent;
+
+                    if (content.interrupted) {
+                        setSpeakingState(false);
+                        nextPlayTime = audioContext ? audioContext.currentTime : 0;
+                        activeBubble = null;
+                        activeSources.forEach(source => { try { source.stop(); } catch (e) { } });
+                        activeSources = [];
+                    }
+
+                    if (content.inputTranscription && content.inputTranscription.text) {
+                        addMessage(content.inputTranscription.text + " ", 'user-msg', true);
+                    }
+
+                    if (content.outputTranscription && content.outputTranscription.text) {
+                        setSpeakingState(true);
+                        addMessage(content.outputTranscription.text, 'ai-msg', true);
+                    }
+
+                    if (content.modelTurn) {
+                        for (const part of content.modelTurn.parts) {
+                            if (part.inlineData) {
+                                playAudioBase64(part.inlineData.data);
+                            }
+                        }
+                    }
+
+                    if (content.turnComplete) {
+                        setSpeakingState(false);
+                        activeBubble = null;
+                    }
+                }
+            };
+        });
+
+        UI.callBtn.addEventListener('click', async () => {
+            isCallActive = !isCallActive;
+
+            if (isCallActive) {
+                UI.callBtn.classList.add('active');
+                UI.callBtn.innerHTML = '⏹️';
+                updateStatus('Listening...', 'live');
+                addMessage('Aura is listening. Say hello...', 'system-msg');
+
+                try {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                    nextPlayTime = audioContext.currentTime;
+
+                    // Setup Visualizers
+                    micAnalyser = audioContext.createAnalyser();
+                    aiAnalyser = audioContext.createAnalyser();
+                    micAnalyser.fftSize = 256;
+                    aiAnalyser.fftSize = 256;
+                    startVisualizer();
+
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        audio: { echoCancellation: true, noiseSuppression: true }
+                    });
+
+                    const source = audioContext.createMediaStreamSource(mediaStream);
+                    source.connect(micAnalyser);
+
+                    scriptProcessor = audioContext.createScriptProcessor(1024, 1, 1);
+                    scriptProcessor.onaudioprocess = (e) => {
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            const float32Data = e.inputBuffer.getChannelData(0);
+                            ws.send(JSON.stringify({
+                                realtimeInput: {
+                                    audio: { mimeType: "audio/pcm;rate=16000", data: float32ToBase64(float32Data) }
+                                }
+                            }));
+                        }
+                    };
+
+                    source.connect(scriptProcessor);
+                    scriptProcessor.connect(audioContext.destination);
+
+                } catch (err) {
+                    console.error("Microphone Access Error:", err);
+                    isCallActive = false;
+                    UI.callBtn.classList.remove('active');
+                    UI.callBtn.innerHTML = '🌸';
+                    updateStatus('Connected', 'muted');
+                }
+            } else {
+                UI.callBtn.classList.remove('active');
+                UI.callBtn.innerHTML = '🌸';
+                UI.orbContainer.classList.remove('speaking-mode');
+                updateStatus('Session Idle', 'muted');
+
+                if (visualizerId) cancelAnimationFrame(visualizerId);
+                UI.callBtn.style.setProperty('--mic-scale', '1');
+                UI.orbContainer.style.setProperty('--ai-scale', '1');
+
+                if (scriptProcessor) scriptProcessor.disconnect();
+                if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+                if (audioContext) audioContext.close();
+            }
+        });
+
+        // 🎵 VISUALIZER ENGINE
+        function startVisualizer() {
+            const micData = new Uint8Array(micAnalyser.frequencyBinCount);
+            const aiData = new Uint8Array(aiAnalyser.frequencyBinCount);
+
+            function render() {
+                if (!isCallActive) return;
+
+                micAnalyser.getByteFrequencyData(micData);
+                aiAnalyser.getByteFrequencyData(aiData);
+
+                const micVol = micData.reduce((a, b) => a + b, 0) / micData.length;
+                const aiVol = aiData.reduce((a, b) => a + b, 0) / aiData.length;
+
+                const micScale = 1 + (micVol / 255) * 0.15;
+                const aiScale = 1 + (aiVol / 255) * 0.8;
+
+                UI.callBtn.style.setProperty('--mic-scale', micScale);
+                UI.orbContainer.style.setProperty('--ai-scale', aiScale);
+
+                visualizerId = requestAnimationFrame(render);
+            }
+            render();
+        }
+
+        function float32ToBase64(float32Array) {
+            let buffer = new ArrayBuffer(float32Array.length * 2);
+            let view = new DataView(buffer);
+            for (let i = 0; i < float32Array.length; i++) {
+                let s = Math.max(-1, Math.min(1, float32Array[i]));
+                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            let binary = '';
+            let bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) { binary += String.fromCharCode(bytes[i]); }
+            return btoa(binary);
+        }
+
+        function playAudioBase64(base64) {
+            if (!audioContext) return;
+
+            let binary = atob(base64);
+            let buffer = new ArrayBuffer(binary.length);
+            let view = new DataView(buffer);
+            for (let i = 0; i < binary.length; i++) { view.setUint8(i, binary.charCodeAt(i)); }
+
+            const int16Array = new Int16Array(buffer);
+            const audioBuffer = audioContext.createBuffer(1, int16Array.length, 24000);
+            const channelData = audioBuffer.getChannelData(0);
+
+            for (let i = 0; i < int16Array.length; i++) { channelData[i] = int16Array[i] / 32768.0; }
+
+            const source = audioContext.createBufferSource();
+            source.buffer = audioBuffer;
+
+            source.connect(aiAnalyser);
+            aiAnalyser.connect(audioContext.destination);
+
+            const startTime = Math.max(audioContext.currentTime, nextPlayTime);
+            source.start(startTime);
+            nextPlayTime = startTime + audioBuffer.duration;
+
+            activeSources.push(source);
+            source.onended = () => { activeSources = activeSources.filter(s => s !== source); };
+        }
+
+        function updateStatus(text, dotClass) {
+            UI.statusText.innerText = text; UI.statusDot.className = `dot ${dotClass}`;
+        }
+        function addToolCard(text) {
+            const card = document.createElement('pre'); card.className = 'tool-card'; card.innerText = text;
+            UI.transcript.appendChild(card); UI.transcript.scrollTop = UI.transcript.scrollHeight;
+            activeBubble = null; activeRole = null;
+        }
+        function setSpeakingState(isSpeaking) {
+            if (isSpeaking) {
+                UI.orbContainer.classList.add('speaking-mode'); updateStatus('Aura Speaking...', 'speaking');
+            } else {
+                UI.orbContainer.classList.remove('speaking-mode'); if (isCallActive) updateStatus('Aura Listening...', 'live');
+            }
+        }
+        function addMessage(text, typeClass, isChunk = false) {
+            if (isChunk) {
+                if (activeBubble && activeRole === typeClass) {
+                    activeBubble.innerText += text; UI.transcript.scrollTop = UI.transcript.scrollHeight; return;
+                }
+                activeBubble = document.createElement('div'); activeBubble.className = `message ${typeClass}`; activeBubble.innerText = text;
+                UI.transcript.appendChild(activeBubble); activeRole = typeClass;
+            } else {
+                const msg = document.createElement('div'); msg.className = `message ${typeClass}`; msg.innerText = text;
+                UI.transcript.appendChild(msg); activeBubble = null; activeRole = null;
+            }
+            UI.transcript.scrollTop = UI.transcript.scrollHeight;
+        }
+    </script>
+</body>
+
+</html>
